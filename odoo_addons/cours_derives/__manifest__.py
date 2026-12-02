@@ -8,6 +8,7 @@
     "data": [
         "security/ir.model.access.csv",
         "views/derives_views.xml",
+        # "views/masi_vol_views.xml",   # décommenter quand Touria aura mergé
     ],
     "demo": ["data/demo.xml"],
     "installable": True,

@@ -1,3 +1,5 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_forward,cours.forward,model_cours_forward,base.group_user,1,1,1,1
 access_option,cours.option,model_cours_option,base.group_user,1,1,1,1
+access_cours_masi_vol_user,cours.masi_vol user,model_cours_masi_vol,base.group_user,1,1,1,1
+access_cours_masi_vol_ligne_user,cours.masi_vol.ligne user,model_cours_masi_vol_ligne,base.group_user,1,1,1,1
