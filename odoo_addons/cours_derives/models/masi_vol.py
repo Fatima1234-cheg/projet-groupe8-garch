@@ -1,0 +1,207 @@
+import logging
+
+from odoo import Command, _, api, fields, models
+from odoo.exceptions import UserError, ValidationError
+
+_logger = logging.getLogger(__name__)
+
+try:
+    from quant.garch_service import estimer, preparer_rendements
+    from quant.garch_utils import (
+        annualiser,
+        est_stationnaire,
+        persistance,
+        variance_long_terme,
+    )
+except ImportError as exc:  # montage Docker absent ou librairie manquante
+    _logger.warning('Module quant indisponible : %s', exc)
+    estimer = preparer_rendements = None
+    annualiser = est_stationnaire = persistance = variance_long_terme = None
+
+
+class CoursMasiVol(models.Model):
+    _name = 'cours.masi_vol'
+    _description = 'Prévision de volatilité MASI/MADEX (GARCH)'
+    _order = 'date_estimation desc, id desc'
+
+    name = fields.Char(compute='_compute_name', store=True)
+    indice = fields.Selection(
+        [('MASI', 'MASI'), ('MADEX', 'MADEX')],
+        default='MASI', required=True,
+    )
+    fichier_csv = fields.Char(
+        'Fichier CSV', required=True,
+        default='/mnt/data/raw/masi_historique.csv',
+    )
+    fenetre = fields.Integer(
+        'Fenêtre (séances)', default=1000,
+        help='Dernières séances utilisées. 0 = tout.',
+    )
+    distribution = fields.Selection(
+        [('t', 'Student-t'), ('normal', 'Normale')],
+        default='t', required=True,
+    )
+    state = fields.Selection(
+        [('brouillon', 'Brouillon'), ('estime', 'Estimé')],
+        default='brouillon', readonly=True,
+    )
+    date_estimation = fields.Datetime(readonly=True)
+    date_debut = fields.Date(readonly=True)
+    date_fin = fields.Date(readonly=True)
+    nb_observations = fields.Integer(readonly=True)
+
+    # --- stockes : remplis par le bouton ---
+    mu = fields.Float(digits=(16, 6), readonly=True)
+    omega = fields.Float(digits=(16, 6), readonly=True)
+    alpha = fields.Float(digits=(16, 6), readonly=True)
+    beta = fields.Float(digits=(16, 6), readonly=True)
+    nu = fields.Float('Degrés de liberté ν', digits=(16, 4), readonly=True)
+    vol_1j = fields.Float('Vol. prévue 1 j (%)', digits=(16, 4), readonly=True)
+    vol_5j = fields.Float('Vol. cumulée 5 j (%)', digits=(16, 4), readonly=True)
+    vol_10j = fields.Float('Vol. cumulée 10 j (%)', digits=(16, 4), readonly=True)
+    seuil_faible = fields.Float(digits=(16, 4), readonly=True)
+    seuil_eleve = fields.Float(digits=(16, 4), readonly=True)
+    rang_percentile = fields.Float(
+        'Percentile de volatilité', digits=(16, 1), readonly=True,
+    )
+    ligne_ids = fields.One2many('cours.masi_vol.ligne', 'masi_vol_id')
+
+    # --- calcules (@api.depends) ---
+    persistance = fields.Float(
+        'Persistance α+β', digits=(16, 4),
+        compute='_compute_modele', store=True,
+    )
+    stationnaire = fields.Boolean(compute='_compute_modele', store=True)
+    variance_long_terme = fields.Float(
+        'Variance long terme V_L', digits=(16, 6),
+        compute='_compute_modele', store=True,
+    )
+    vol_long_terme = fields.Float(
+        'Vol. long terme (%/j)', digits=(16, 4),
+        compute='_compute_modele', store=True,
+    )
+    vol_annualisee = fields.Float(
+        'Vol. annualisée (%)', digits=(16, 2),
+        compute='_compute_annualisee', store=True,
+    )
+    regime = fields.Selection(
+        [('faible', 'Faible'), ('modere', 'Modérée'), ('eleve', 'Élevée')],
+        compute='_compute_regime', store=True,
+    )
+    gauge_max = fields.Float(compute='_compute_gauge_max')
+
+    @api.depends('indice', 'date_estimation')
+    def _compute_name(self):
+        for rec in self:
+            if rec.date_estimation:
+                rec.name = '%s - %s' % (
+                    rec.indice,
+                    rec.date_estimation.strftime('%d/%m/%Y %H:%M'),
+                )
+            else:
+                rec.name = 'Nouvelle estimation %s' % (rec.indice or '')
+
+    @api.depends('omega', 'alpha', 'beta')
+    def _compute_modele(self):
+        for rec in self:
+            rec.persistance = float(rec.alpha + rec.beta)
+            rec.stationnaire = bool(
+                est_stationnaire(rec.omega, rec.alpha, rec.beta)
+            )
+            if rec.stationnaire:
+                rec.variance_long_terme = float(
+                    variance_long_terme(rec.omega, rec.alpha, rec.beta)
+                )
+                rec.vol_long_terme = rec.variance_long_terme ** 0.5
+            else:
+                rec.variance_long_terme = 0.0
+                rec.vol_long_terme = 0.0
+
+    @api.depends('vol_1j')
+    def _compute_annualisee(self):
+        for rec in self:
+            rec.vol_annualisee = float(annualiser(rec.vol_1j))
+
+    @api.depends('vol_1j', 'seuil_faible', 'seuil_eleve')
+    def _compute_regime(self):
+        for rec in self:
+            if not rec.vol_1j or not rec.seuil_eleve:
+                rec.regime = False
+            elif rec.vol_1j < rec.seuil_faible:
+                rec.regime = 'faible'
+            elif rec.vol_1j > rec.seuil_eleve:
+                rec.regime = 'eleve'
+            else:
+                rec.regime = 'modere'
+
+    def _compute_gauge_max(self):
+        for rec in self:
+            rec.gauge_max = 100.0
+
+    @api.constrains('fenetre')
+    def _check_fenetre(self):
+        for rec in self:
+            if rec.fenetre < 0 or (0 < rec.fenetre < 250):
+                raise ValidationError(
+                    _('La fenêtre doit valoir 0 (tout) ou au moins 250 séances.')
+                )
+
+    def action_recuperer_donnees(self):
+        if estimer is None:
+            raise UserError(
+                _('Le module quant est introuvable : vérifiez les montages '
+                  'Docker (./src) et la librairie arch.')
+            )
+        for rec in self:
+            try:
+                df = preparer_rendements(rec.fichier_csv, rec.fenetre)
+                if len(df) < 250:
+                    raise UserError(
+                        _('Historique insuffisant : %s séances (minimum 250).')
+                        % len(df)
+                    )
+                out = estimer(df, dist=rec.distribution)
+            except UserError:
+                raise
+            except FileNotFoundError:
+                raise UserError(
+                    _('Fichier introuvable : %s') % rec.fichier_csv
+                )
+            except Exception as exc:
+                _logger.exception('Echec de l estimation GARCH')
+                raise UserError(_('Échec de l\'estimation : %s') % exc)
+            rec._appliquer_resultats(out)
+        return True
+
+    def _appliquer_resultats(self, out):
+        self.ensure_one()
+        lignes = [Command.clear()]
+        for d, v in zip(out['hist_dates'], out['hist_vol']):
+            lignes.append(Command.create({
+                'date': d, 'type': 'historique', 'volatilite': v,
+            }))
+        for d, v in zip(out['prev_dates'], out['prev_vol']):
+            lignes.append(Command.create({
+                'date': d, 'type': 'prevision', 'volatilite': v,
+            }))
+        vals = {k: out[k] for k in (
+            'mu', 'omega', 'alpha', 'beta', 'nu', 'vol_1j', 'vol_5j',
+            'vol_10j', 'seuil_faible', 'seuil_eleve', 'rang_percentile',
+            'nb_observations', 'date_debut', 'date_fin',
+        )}
+        vals.update({
+            'date_estimation': fields.Datetime.now(),
+            'state': 'estime',
+            'ligne_ids': lignes,
+        })
+        self.write(vals)
+
+    def action_voir_graphique(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Volatilité conditionnelle et prévision',
+            'res_model': 'cours.masi_vol.ligne',
+            'view_mode': 'graph,tree',
+            'domain': [('masi_vol_id', '=', self.id)],
+        }
