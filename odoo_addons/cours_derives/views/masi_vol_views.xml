@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================= FORMULAIRE ================= -->
+    <record id="view_cours_masi_vol_form" model="ir.ui.view">
+        <field name="name">cours.masi_vol.form</field>
+        <field name="model">cours.masi_vol</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_recuperer_donnees" type="object"
+                            string="Récupérer les données et estimer"
+                            class="btn-primary"/>
+                    <button name="action_voir_graphique" type="object"
+                            string="Voir le graphique"
+                            invisible="state == 'brouillon'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <h1><field name="name"/></h1>
+                    <group>
+                        <group string="Paramètres de l'estimation">
+                            <field name="indice"/>
+                            <field name="fichier_csv"/>
+                            <field name="fenetre"/>
+                            <field name="distribution"/>
+                        </group>
+                        <group string="Données utilisées">
+                            <field name="date_debut"/>
+                            <field name="date_fin"/>
+                            <field name="nb_observations"/>
+                            <field name="date_estimation"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Paramètres GARCH(1,1)">
+                            <field name="mu"/>
+                            <field name="omega"/>
+                            <field name="alpha"/>
+                            <field name="beta"/>
+                            <field name="nu"/>
+                        </group>
+                        <group string="Modèle (champs calculés)">
+                            <field name="persistance"/>
+                            <field name="stationnaire"/>
+                            <field name="variance_long_terme"/>
+                            <field name="vol_long_terme"/>
+                        </group>
+                    </group>
+                    <group string="Prévisions de volatilité">
+                        <group>
+                            <field name="vol_1j"/>
+                            <field name="vol_5j"/>
+                            <field name="vol_10j"/>
+                            <field name="vol_annualisee"/>
+                        </group>
+                        <group>
+                            <field name="regime" widget="badge"
+                                   decoration-success="regime == 'faible'"
+                                   decoration-warning="regime == 'modere'"
+                                   decoration-danger="regime == 'eleve'"/>
+                            <field name="seuil_faible"/>
+                            <field name="seuil_eleve"/>
+                            <field name="gauge_max" invisible="1"/>
+                            <field name="rang_percentile" widget="gauge"
+                                   options="{'max_field': 'gauge_max', 'title': 'Percentile de volatilité'}"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Série historique et prévision">
+                            <field name="ligne_ids" readonly="1">
+                                <tree>
+                                    <field name="date"/>
+                                    <field name="type"/>
+                                    <field name="volatilite"/>
+                                </tree>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- ================= LISTE ================= -->
+    <record id="view_cours_masi_vol_tree" model="ir.ui.view">
+        <field name="name">cours.masi_vol.tree</field>
+        <field name="model">cours.masi_vol</field>
+        <field name="arch" type="xml">
+            <tree decoration-success="regime == 'faible'"
+                  decoration-warning="regime == 'modere'"
+                  decoration-danger="regime == 'eleve'">
+                <field name="name"/>
+                <field name="indice"/>
+                <field name="date_estimation"/>
+                <field name="persistance"/>
+                <field name="vol_1j"/>
+                <field name="vol_5j"/>
+                <field name="vol_10j"/>
+                <field name="vol_annualisee"/>
+                <field name="regime"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- ================= RECHERCHE ================= -->
+    <record id="view_cours_masi_vol_search" model="ir.ui.view">
+        <field name="name">cours.masi_vol.search</field>
+        <field name="model">cours.masi_vol</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <filter name="f_masi" string="MASI"
+                        domain="[('indice', '=', 'MASI')]"/>
+                <filter name="f_eleve" string="Régime élevé"
+                        domain="[('regime', '=', 'eleve')]"/>
+                <group expand="0" string="Grouper par">
+                    <filter name="g_regime" string="Régime"
+                            context="{'group_by': 'regime'}"/>
+                    <filter name="g_indice" string="Indice"
+                            context="{'group_by': 'indice'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- ================= GRAPHIQUE (lignes) ================= -->
+    <record id="view_cours_masi_vol_ligne_graph" model="ir.ui.view">
+        <field name="name">cours.masi_vol.ligne.graph</field>
+        <field name="model">cours.masi_vol.ligne</field>
+        <field name="arch" type="xml">
+            <graph string="Volatilité conditionnelle et prévision" type="line">
+                <field name="date" interval="day"/>
+                <field name="type"/>
+                <field name="volatilite" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_cours_masi_vol_ligne_tree" model="ir.ui.view">
+        <field name="name">cours.masi_vol.ligne.tree</field>
+        <field name="model">cours.masi_vol.ligne</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="date"/>
+                <field name="type"/>
+                <field name="volatilite"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- ================= ACTION ET MENU ================= -->
+    <record id="action_cours_masi_vol" model="ir.actions.act_window">
+        <field name="name">Volatilité MASI/MADEX</field>
+        <field name="res_model">cours.masi_vol</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <menuitem id="menu_cours_masi_vol" name="Volatilité MASI (GARCH)"
+              action="action_cours_masi_vol" parent="menu_derives_root"
+              sequence="40"/>
+
+</odoo>
