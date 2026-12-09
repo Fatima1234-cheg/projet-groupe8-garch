@@ -78,11 +78,12 @@ def test_separation_chronologique():
     assert pos[va].max() < pos[te].min()
 
 
+
 def test_echelle_train_seulement():
     """Vérifie que l'échelle est calculée sur le train uniquement."""
 
     r = np.r_[
-        np.ones(10),
+        np.arange(10, dtype=float),
         100 * np.ones(10)
     ]
 
@@ -92,4 +93,6 @@ def test_echelle_train_seulement():
     # Écart-type calculé sur toutes les données
     sigma_total = np.std(r)
 
-    assert sigma_train == 0.0 or sigma_train < sigma_total
+    # Vérifier que les deux échelles sont différentes
+    assert sigma_train > 0
+    assert sigma_train < sigma_total
