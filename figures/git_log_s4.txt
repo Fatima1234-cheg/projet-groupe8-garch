@@ -1,0 +1,106 @@
+﻿0d813a8 | Chayma EL HOUMA | Chayma: ajoute la capture pytest
+f9ad1cf | Fatima Chegdani | Fatima: vues finalisees, test Odoo de la jauge et de l'ecart LSTM
+4c64372 | Touria Chiguer | Merge pull request #10 from Fatima1234-cheg/feature/comparaison-garch-lstm
+2c99174 | Touria Chiguer | Touria: notebook 05 execute
+9f2192a | Touria Chiguer | Touria: documente la rotation et met a jour le Gantt (prevu vs realise)
+61cba1a | Touria Chiguer | Touria: redige l'interpretation de la comparaison
+c42d260 | Touria Chiguer | Touria: trace la comparaison des previsions sur le test
+f33aa7e | Touria Chiguer | Touria: mesure amplitude et delai de reponse aux chocs
+81d18c1 | Touria Chiguer | Touria: compare GARCH, LSTM et persistance (RMSE, MAE, QLIKE)
+b181bae | Touria Chiguer | Touria: calcule les previsions GARCH 1 jour sur le test
+4005bb4 | Touria Chiguer | Touria: ajoute etude de reactivite aux chocs et ses tests
+509379a | Touria Chiguer | Touria: ajoute metriques RMSE, MAE, QLIKE et leurs tests
+8cf4268 | Touria Chiguer | Touria: ajoute metriques RMSE, MAE, QLIKE et leurs tests
+857980a | Chayma EL HOUMA | Merge pull request #9 from Fatima1234-cheg/feature/lstm-modele
+172aac7 | Chayma EL HOUMA | Chayma: ajoute la passation ingenieur IA
+3e514ec | Chayma EL HOUMA | Chayma: teste construction et rechargement du LSTM
+0a142e1 | Chayma EL HOUMA | Chayma: sauvegarde le LSTM, ses metadonnees et ses previsions test
+dcb8129 | Chayma EL HOUMA | Chayma: evalue le LSTM sur le test
+1bb5e3c | Chayma EL HOUMA | Chayma: entraine le LSTM avec arret anticipe
+3ce59a2 | Chayma EL HOUMA | Chayma: calcule la reference simple (persistance)
+ddba8be | Chayma EL HOUMA | Chayma: prepare fenetres, decoupage et echelle du LSTM
+2cf84a4 | Chayma EL HOUMA | Chayma: ajoute lstm_inference (chargement et prediction)
+17bc2c7 | Chayma EL HOUMA | Chayma: ajoute lstm_model (construction et entrainement)
+05b7592 | Siham Bouzarmin | Merge pull request #8 from Fatima1234-cheg/feature/lstm-donnees
+4811647 | siham | test: fix train-only scaling test for LSTM data
+6f25418 | siham | Siham: teste fenetres LSTM et recursion GARCH 1 jour
+b29d7f1 | siham | Siham: ajoute les previsions GARCH 1 jour a parametres fixes
+8f69d5d | siham | Siham: ajoute lstm_data (fenetres, decoupage chronologique,echelle)
+3bc0405 | siham | Merge branch 'main' of https://github.com/Fatima1234-cheg/projet-groupe8-garch
+d2546b9 | siham | "modified:   .gitignore"
+58fcb87 | Touria Chiguer | Merge pull request #7 from Fatima1234-cheg/feature/odoo-vues-masi-vol
+a35f17d | Touria Chiguer | Touria: met a jour le Gantt (S2 realise, S3 en cours)
+96ca92f | Touria Chiguer | Touria: documente la correspondance formules et champs Odoo
+31becf6 | Touria Chiguer | Touria: ajoute les captures c2, c3, c4
+d81b913 | Touria Chiguer | Touria: ajoute les vues masi_vol (formulaire, liste, graphique, jauge)
+8e9222e | Fatima Chegdani | Merge branch 'feature/odoo-modele-masi-vol'
+76756c2 | Fatima Chegdani | Merge branch 'feature/odoo-env'
+fc37bdd | Fatima Chegdani | Fatima: module cours_derives mis a jour et verifie sous Docker
+a9e5035 | Fatima Chegdani | Fatima: declare les modeles masi_vol (imports, droits, manifeste)
+c0a03c0 | Fatima Chegdani | Fatima: ajoute le modele cours.masi_vol (champs calcules et bouton d'estimation)
+a28de66 | Fatima Chegdani | Fatima: ajoute le modele cours.masi_vol.ligne
+a42e145 | Fatima Chegdani | Fatima: monte src et data dans le conteneur Odoo
+a7f37a6 | Chayma EL HOUMA | Merge pull request #6 from Fatima1234-cheg/test/pytest-service
+c594ea7 | Chayma EL HOUMA | Chayma: ajoute la capture pytest (tous les tests verts)
+8da940f | Chayma EL HOUMA | Chayma: ajoute tests Odoo des champs calcules
+ff166fe | Chayma EL HOUMA | Chayma: teste le service GARCH (donnees simulees et fenetre sur CSV)
+a6a9055 | Siham Bouzarmin | Merge pull request #5 from Fatima1234-cheg/feature/odoo-service-garch
+6d1cb69 | siham | Siham: notebook 03 execute
+f0c7191 | siham | Siham: trace historique, prevision et seuils de regime
+4557e7f | siham | Siham: teste le service GARCH sur le CSV MASI
+81953f5 | siham | Siham: ajoute garch_service (preparation et estimation pour Odoo)
+4a3606c | Fatima CHEGDANI | Merge pull request #4 from Fatima1234-cheg/feature/odoo-env
+f823588 | Fatima Chegdani | Fatima: ajoute captures Odoo
+2c487fe | Fatima Chegdani | Fatima: met a jour le Gantt (S1 realise, S2 en cours, rotation S4)
+885da33 | Fatima Chegdani | Fatima: corrige Dockerfile (retire --break-system-packages)
+1eae4fb | Fatima Chegdani | Merge: recupere les commits de Fatima
+0057e57 | Fatima Chegdani | Fatima: corrige l'indentation docker-compose
+9530957 | Fatima Chegdani | Fatima: integre cours_derives du TP 0, manifest fusionne et installable
+840920f | Fatima Chegdani | Fatima: docker-compose utilise le Dockerfile local
+d6a7511 | Fatima Chegdani | Fatima: complete requirements.txt
+62162cd | Fatima Chegdani | Fatima: ajoute Dockerfile Odoo avec arch, pandas, numpy
+ec4f613 | Fatima Chegdani | Fatima: ajoute Dockerfile Odoo avec arch, pandas, numpy
+d16b772 | Touria Chiguer | Merge pull request #3 from Fatima1234-cheg/feature/notebook-garch
+49f96c8 | Touria Chiguer | Touria: notebook GARCH execute de bout en bout
+cfe87eb | Touria Chiguer | Touria: ajoute le bonus GJR-GARCH
+608a9ae | Touria Chiguer | Touria: compare la prevision au proxy de volatilite realisee
+c87f9a2 | Touria Chiguer | Touria: calcule les previsions 1, 5 et 10 jours
+dcbd22b | Touria Chiguer | Touria: ajoute QQ-plot, volatilite conditionnelle et Ljung-Box
+a8e0d4c | Touria Chiguer | Touria: interprete omega, alpha, beta et variance de long terme
+0d381e3 | Touria Chiguer | Touria: estime GARCH(1,1) Student-t sur le train
+e5a9d8b | Touria Chiguer | Touria: charge train et test pour le GARCH
+0229c51 | Touria Chiguer | Merge pull request #2 from Fatima1234-cheg/docs/formules-garch
+d61d005 | Touria Chiguer | Touria: met a jour le README (structure et lancement)
+656af59 | Touria Chiguer | Touria: ajoute estimation par maximum de vraisemblance
+a85ccda | Touria Chiguer | Touria: ajoute formules de prevision multi-horizons
+9dae9e8 | Touria Chiguer | Touria: ajoute contraintes et variance de long terme
+a061442 | Touria Chiguer | Touria: ajoute rendements et equation GARCH(1,1)
+f1e229c | Chayma EL HOUMA | Chayma: ajoute capture pytest
+8444656 | Chayma EL HOUMA | Chayma: verifie dates, doublons, prix, rendements et split
+3e9bccf | Chayma EL HOUMA | Chayma: ajoute fixtures de chargement des donnees
+13b5e26 | Chayma EL HOUMA | Merge remote-tracking branch 'origin/main' into test/pytest-donnees
+23ec252 | Siham Bouzarmin | Merge pull request #1 from Fatima1234-cheg/feature/notebook-donnees
+7248618 | siham | Siham: notebook execute de bout en bout
+4d234a5 | siham | Siham: exporte rendements et decoupage train/test
+c139f38 | siham | Siham: ajoute statistiques, Jarque-Bera et test dÔÇÖEngle
+7902d07 | siham | Siham: ajoute graphiques prix, rendements et rendements^2
+601b655 | siham | Siham: calcule les rendements logarithmiques
+26c136d | siham | Siham: nettoie les donnees (Vol., doublons, NaN)
+2579573 | siham | Siham: charge et trie les donnees MASI
+ea729c7 | Chayma EL HOUMA | Chayma: teste ajustement GARCH sur donnees simulees
+c184e67 | Chayma EL HOUMA | Chayma: ajoute garch_model (ajustement et previsions GARCH)
+985c13a | Chayma EL HOUMA | Chayma: ajoute tests des formules GARCH
+ba0e55a | Chayma EL HOUMA | Chayma: ajoute structure tests/, pytest.ini et garch_utils
+1df6a94 | siham | Siham: ajoute src/ data_utils.py (chargement, nettoyage, rendements)
+6ab9a92 | siham | Siham: deplace le CSV MASI vers data/raw/
+e2c8664 | siham | Siham: dernier Mise ├á jour du README
+441cea5 | siham | Chaima: fix README
+f97fdc2 | siham | Chaima: ajout la source de donn├®es (Masi CSV)
+9c8e213 | siham | Touria: ajout schema de la base de donn├®es
+fe51d55 | siham | Siham: ajout diagram de gantt
+38175f6 | siham | Siham : ajout la fiche de lecture
+41295de | Fatima Chegdani | Fatima C. : Finalisation configuration et structure du projet)
+d3f28af | Fatima Chegdani | Touria C. : Ajout du socle TP0 cours_derives
+fcd2791 | Fatima Chegdani | Fatima C. : Ajout des fichiers .gitkeep pour conserver l'arborescence
+aa46da4 | Fatima Chegdani | Fatima C. : Ajout de la structure du projet, du README et des configurations Docker
+a55219a | Fatima Chegdani | Fatima C. : Initialisation de la structure du projet et du README
