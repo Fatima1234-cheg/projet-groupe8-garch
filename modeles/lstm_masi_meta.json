@@ -1,0 +1,11 @@
+{
+  "longueur": 30,
+  "echelle": 0.7404777954586224,
+  "eps": 0.0001,
+  "features": [
+    "ret",
+    "abs_ret"
+  ],
+  "n_train": 1983,
+  "tf_version": "2.21.0"
+}
