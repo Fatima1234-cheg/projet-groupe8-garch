@@ -1,4 +1,6 @@
 import logging
+import os
+import time
 
 from odoo import Command, _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
@@ -17,6 +19,17 @@ except ImportError as exc:  # montage Docker absent ou librairie manquante
     _logger.warning('Module quant indisponible : %s', exc)
     estimer = preparer_rendements = None
     annualiser = est_stationnaire = persistance = variance_long_terme = None
+
+try:
+    from quant.lstm_inference import prevoir_vol_lendemain
+    from quant.comparaison_io import lire_comparaison
+except ImportError as exc:  # montage ./src absent
+    _logger.warning('Inference LSTM indisponible : %s', exc)
+    prevoir_vol_lendemain = lire_comparaison = None
+
+CHEMIN_MODELE = '/mnt/modeles/lstm_masi.keras'
+CHEMIN_META = '/mnt/modeles/lstm_masi_meta.json'
+CHEMIN_COMPARAISON = '/mnt/data/processed/comparaison_modeles.csv'
 
 
 class CoursMasiVol(models.Model):
