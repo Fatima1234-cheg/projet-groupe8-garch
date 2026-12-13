@@ -24,6 +24,9 @@ class CoursMasiVol(models.Model):
     _description = 'Prévision de volatilité MASI/MADEX (GARCH)'
     _order = 'date_estimation desc, id desc'
 
+    # ------------------------------------------------------------------
+    # Champs de saisie
+    # ------------------------------------------------------------------
     name = fields.Char(compute='_compute_name', store=True)
     indice = fields.Selection(
         [('MASI', 'MASI'), ('MADEX', 'MADEX')],
@@ -50,7 +53,9 @@ class CoursMasiVol(models.Model):
     date_fin = fields.Date(readonly=True)
     nb_observations = fields.Integer(readonly=True)
 
-    # --- stockes : remplis par le bouton ---
+    # ------------------------------------------------------------------
+    # Paramètres GARCH stockés (remplis par le bouton)
+    # ------------------------------------------------------------------
     mu = fields.Float(digits=(16, 6), readonly=True)
     omega = fields.Float(digits=(16, 6), readonly=True)
     alpha = fields.Float(digits=(16, 6), readonly=True)
@@ -66,7 +71,18 @@ class CoursMasiVol(models.Model):
     )
     ligne_ids = fields.One2many('cours.masi_vol.ligne', 'masi_vol_id')
 
-    # --- calcules (@api.depends) ---
+    # ------------------------------------------------------------------
+    # Champs LSTM (préparés pour S5, remplis plus tard)
+    # ------------------------------------------------------------------
+    vol_lstm_1j = fields.Float('Vol. LSTM 1 j (%)', digits=(16, 4), readonly=True)
+    ecart_garch_lstm = fields.Float(
+        'Écart LSTM − GARCH (%)', digits=(16, 4),
+        compute='_compute_ecart', store=True,
+    )
+
+    # ------------------------------------------------------------------
+    # Champs calculés (@api.depends)
+    # ------------------------------------------------------------------
     persistance = fields.Float(
         'Persistance α+β', digits=(16, 4),
         compute='_compute_modele', store=True,
@@ -89,7 +105,11 @@ class CoursMasiVol(models.Model):
         compute='_compute_regime', store=True,
     )
     gauge_max = fields.Float(compute='_compute_gauge_max')
+    jauge_html = fields.Html(compute='_compute_jauge_html', sanitize=False)
 
+    # ------------------------------------------------------------------
+    # Computes
+    # ------------------------------------------------------------------
     @api.depends('indice', 'date_estimation')
     def _compute_name(self):
         for rec in self:
@@ -105,10 +125,13 @@ class CoursMasiVol(models.Model):
     def _compute_modele(self):
         for rec in self:
             rec.persistance = float(rec.alpha + rec.beta)
-            rec.stationnaire = bool(
-                est_stationnaire(rec.omega, rec.alpha, rec.beta)
-            )
-            if rec.stationnaire:
+            if est_stationnaire is not None:
+                rec.stationnaire = bool(
+                    est_stationnaire(rec.omega, rec.alpha, rec.beta)
+                )
+            else:
+                rec.stationnaire = False
+            if rec.stationnaire and variance_long_terme is not None:
                 rec.variance_long_terme = float(
                     variance_long_terme(rec.omega, rec.alpha, rec.beta)
                 )
@@ -120,7 +143,10 @@ class CoursMasiVol(models.Model):
     @api.depends('vol_1j')
     def _compute_annualisee(self):
         for rec in self:
-            rec.vol_annualisee = float(annualiser(rec.vol_1j))
+            if annualiser is not None and rec.vol_1j:
+                rec.vol_annualisee = float(annualiser(rec.vol_1j))
+            else:
+                rec.vol_annualisee = 0.0
 
     @api.depends('vol_1j', 'seuil_faible', 'seuil_eleve')
     def _compute_regime(self):
@@ -138,6 +164,38 @@ class CoursMasiVol(models.Model):
         for rec in self:
             rec.gauge_max = 100.0
 
+    @api.depends('vol_1j', 'vol_lstm_1j')
+    def _compute_ecart(self):
+        for rec in self:
+            if rec.vol_lstm_1j:
+                rec.ecart_garch_lstm = rec.vol_lstm_1j - rec.vol_1j
+            else:
+                rec.ecart_garch_lstm = 0.0
+
+    @api.depends('rang_percentile', 'regime')
+    def _compute_jauge_html(self):
+        libelles = dict(self._fields['regime'].selection)
+        for rec in self:
+            if not rec.regime:
+                rec.jauge_html = False
+                continue
+            pos = max(0.0, min(100.0, rec.rang_percentile))
+            rec.jauge_html = (
+                "<div style='position:relative;display:flex;width:100%;"
+                "max-width:420px;height:22px;'>"
+                "<div style='width:25%;background:#28a745'></div>"
+                "<div style='width:50%;background:#ffc107'></div>"
+                "<div style='width:25%;background:#dc3545'></div>"
+                f"<div style='position:absolute;left:{pos:.1f}%;top:-3px;"
+                "width:3px;height:28px;background:#000'></div>"
+                "</div>"
+                f"<div class='text-muted small mt-1'>Percentile {pos:.0f} % "
+                f"- régime {libelles[rec.regime]}</div>"
+            )
+
+    # ------------------------------------------------------------------
+    # Contraintes
+    # ------------------------------------------------------------------
     @api.constrains('fenetre')
     def _check_fenetre(self):
         for rec in self:
@@ -146,6 +204,9 @@ class CoursMasiVol(models.Model):
                     _('La fenêtre doit valoir 0 (tout) ou au moins 250 séances.')
                 )
 
+    # ------------------------------------------------------------------
+    # Actions
+    # ------------------------------------------------------------------
     def action_recuperer_donnees(self):
         if estimer is None:
             raise UserError(
@@ -168,8 +229,8 @@ class CoursMasiVol(models.Model):
                     _('Fichier introuvable : %s') % rec.fichier_csv
                 )
             except Exception as exc:
-                _logger.exception('Echec de l estimation GARCH')
-                raise UserError(_('Échec de l\'estimation : %s') % exc)
+                _logger.exception("Echec de l'estimation GARCH")
+                raise UserError(_("Échec de l'estimation : %s") % exc)
             rec._appliquer_resultats(out)
         return True
 

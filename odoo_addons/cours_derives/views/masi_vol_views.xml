@@ -62,8 +62,10 @@
                             <field name="seuil_faible"/>
                             <field name="seuil_eleve"/>
                             <field name="gauge_max" invisible="1"/>
-                            <field name="rang_percentile" widget="gauge"
-                                   options="{'max_field': 'gauge_max', 'title': 'Percentile de volatilité'}"/>
+                            <field name="rang_percentile"/>
+                            <field name="jauge_html" nolabel="1" colspan="2" readonly="1"/>
+                            <field name="vol_lstm_1j" invisible="not vol_lstm_1j"/>
+                            <field name="ecart_garch_lstm" invisible="not vol_lstm_1j"/>
                         </group>
                     </group>
                     <notebook>
@@ -124,6 +126,18 @@
         </field>
     </record>
 
+    <!-- ================= GRAPHIQUE PRINCIPAL (tableau de bord) ================= -->
+    <record id="view_cours_masi_vol_graph" model="ir.ui.view">
+        <field name="name">cours.masi_vol.graph</field>
+        <field name="model">cours.masi_vol</field>
+        <field name="arch" type="xml">
+            <graph string="Volatilité annualisée par régime" type="bar">
+                <field name="regime"/>
+                <field name="vol_annualisee" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
     <!-- ================= GRAPHIQUE (lignes) ================= -->
     <record id="view_cours_masi_vol_ligne_graph" model="ir.ui.view">
         <field name="name">cours.masi_vol.ligne.graph</field>
@@ -153,7 +167,7 @@
     <record id="action_cours_masi_vol" model="ir.actions.act_window">
         <field name="name">Volatilité MASI/MADEX</field>
         <field name="res_model">cours.masi_vol</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">tree,form,graph</field>
     </record>
 
     <menuitem id="menu_cours_masi_vol" name="Volatilité MASI (GARCH)"
