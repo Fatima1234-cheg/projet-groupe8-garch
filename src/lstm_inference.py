@@ -1,28 +1,34 @@
-"""Inference LSTM : charge le modele une fois, predit la vol du lendemain."""
+"""Inférence LSTM : charge le modèle une fois, prédit la vol du lendemain."""
 import json
 from functools import lru_cache
 import numpy as np
 
 
 @lru_cache(maxsize=2)
-def _charger(chemin_modele, chemin_meta):
-    from tensorflow import keras
-    with open(chemin_meta, encoding="utf-8") as f:
-        meta = json.load(f)
-    return keras.models.load_model(str(chemin_modele)), meta
+def _charger_meta(chemin_meta):
+    with open(chemin_meta) as f:
+        return json.load(f)
+
+
+@lru_cache(maxsize=2)
+def _charger_modele(chemin_modele):
+    from tensorflow import keras  # import tardif : le module s'importe sans TensorFlow
+    return keras.models.load_model(chemin_modele)
+
+
+def preparer_entree(rendements, longueur, echelle):
+    """Derniers rendements (%) -> tableau (1, longueur, 2) normalisé. Sans TensorFlow."""
+    r = np.asarray(rendements, float)
+    if len(r) < longueur:
+        raise ValueError(f"Il faut au moins {longueur} rendements.")
+    w = r[-longueur:] / echelle
+    return np.stack([w, np.abs(w)], axis=1)[None, :, :]
 
 
 def prevoir_vol_lendemain(rendements, chemin_modele, chemin_meta):
-    """Volatilite predite (en %) a partir des derniers rendements (en %)."""
-    modele, meta = _charger(str(chemin_modele), str(chemin_meta))
-    L = meta['longueur']
-    r = np.asarray(rendements, float)
-    if len(r) < L:
-        raise ValueError('Il faut au moins %d rendements.' % L)
-    recents = r[-L:]
-    if not np.isfinite(recents).all():
-        raise ValueError('Les %d derniers rendements doivent etre finis.' % L)
-    w = recents / meta['echelle']
-    X = np.stack([w, np.abs(w)], axis=1)[None, :, :]
+    """Volatilité prédite (en %) à partir des derniers rendements (en %)."""
+    meta = _charger_meta(chemin_meta)
+    X = preparer_entree(rendements, meta["longueur"], meta["echelle"])
+    modele = _charger_modele(chemin_modele)
     y_log = float(modele.predict(X, verbose=0)[0, 0])
-    return max(float(np.exp(y_log) - meta['eps']), meta['eps'])
+    return max(float(np.exp(y_log) - meta["eps"]), meta["eps"])
