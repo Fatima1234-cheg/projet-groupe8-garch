@@ -94,6 +94,27 @@ class CoursMasiVol(models.Model):
     )
 
     # ------------------------------------------------------------------
+    # Champs LSTM S5
+    # ------------------------------------------------------------------
+
+    date_lstm = fields.Datetime('Date prévision LSTM', readonly=True)
+    temps_lstm_ms = fields.Float(
+        'Temps prévision LSTM (ms)', digits=(16, 1), readonly=True,
+    )
+
+    # Comparaison sur le jeu de test (lue dans comparaison_modeles.csv)
+    rmse_garch = fields.Float('RMSE GARCH', digits=(16, 4), readonly=True)
+    rmse_lstm = fields.Float('RMSE LSTM', digits=(16, 4), readonly=True)
+    mae_garch = fields.Float('MAE GARCH', digits=(16, 4), readonly=True)
+    mae_lstm = fields.Float('MAE LSTM', digits=(16, 4), readonly=True)
+    qlike_garch = fields.Float('QLIKE GARCH', digits=(16, 4), readonly=True)
+    qlike_lstm = fields.Float('QLIKE LSTM', digits=(16, 4), readonly=True)
+    meilleur_modele = fields.Selection(
+        [('garch', 'GARCH'), ('lstm', 'LSTM')],
+        compute='_compute_meilleur_modele', store=True,
+    )
+
+    # ------------------------------------------------------------------
     # Champs calculés (@api.depends)
     # ------------------------------------------------------------------
     persistance = fields.Float(
@@ -184,6 +205,16 @@ class CoursMasiVol(models.Model):
                 rec.ecart_garch_lstm = rec.vol_lstm_1j - rec.vol_1j
             else:
                 rec.ecart_garch_lstm = 0.0
+
+    @api.depends('rmse_garch', 'rmse_lstm')
+    def _compute_meilleur_modele(self):
+        for rec in self:
+            if not rec.rmse_garch or not rec.rmse_lstm:
+                rec.meilleur_modele = False
+            else:
+                rec.meilleur_modele = (
+                    'lstm' if rec.rmse_lstm < rec.rmse_garch else 'garch'
+                )
 
     @api.depends('rang_percentile', 'regime')
     def _compute_jauge_html(self):
