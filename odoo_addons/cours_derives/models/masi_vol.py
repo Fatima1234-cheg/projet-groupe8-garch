@@ -1,4 +1,6 @@
 import logging
+import os
+import time
 
 from odoo import Command, _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
@@ -17,6 +19,17 @@ except ImportError as exc:  # montage Docker absent ou librairie manquante
     _logger.warning('Module quant indisponible : %s', exc)
     estimer = preparer_rendements = None
     annualiser = est_stationnaire = persistance = variance_long_terme = None
+
+try:
+    from quant.lstm_inference import prevoir_vol_lendemain
+    from quant.comparaison_io import lire_comparaison
+except ImportError as exc:  # montage ./src absent
+    _logger.warning('Inference LSTM indisponible : %s', exc)
+    prevoir_vol_lendemain = lire_comparaison = None
+
+CHEMIN_MODELE = '/mnt/modeles/lstm_masi.keras'
+CHEMIN_META = '/mnt/modeles/lstm_masi_meta.json'
+CHEMIN_COMPARAISON = '/mnt/data/processed/comparaison_modeles.csv'
 
 
 class CoursMasiVol(models.Model):
@@ -78,6 +91,27 @@ class CoursMasiVol(models.Model):
     ecart_garch_lstm = fields.Float(
         'Écart LSTM − GARCH (%)', digits=(16, 4),
         compute='_compute_ecart', store=True,
+    )
+
+    # ------------------------------------------------------------------
+    # Champs LSTM S5
+    # ------------------------------------------------------------------
+
+    date_lstm = fields.Datetime('Date prévision LSTM', readonly=True)
+    temps_lstm_ms = fields.Float(
+        'Temps prévision LSTM (ms)', digits=(16, 1), readonly=True,
+    )
+
+    # Comparaison sur le jeu de test (lue dans comparaison_modeles.csv)
+    rmse_garch = fields.Float('RMSE GARCH', digits=(16, 4), readonly=True)
+    rmse_lstm = fields.Float('RMSE LSTM', digits=(16, 4), readonly=True)
+    mae_garch = fields.Float('MAE GARCH', digits=(16, 4), readonly=True)
+    mae_lstm = fields.Float('MAE LSTM', digits=(16, 4), readonly=True)
+    qlike_garch = fields.Float('QLIKE GARCH', digits=(16, 4), readonly=True)
+    qlike_lstm = fields.Float('QLIKE LSTM', digits=(16, 4), readonly=True)
+    meilleur_modele = fields.Selection(
+        [('garch', 'GARCH'), ('lstm', 'LSTM')],
+        compute='_compute_meilleur_modele', store=True,
     )
 
     # ------------------------------------------------------------------
@@ -171,6 +205,16 @@ class CoursMasiVol(models.Model):
                 rec.ecart_garch_lstm = rec.vol_lstm_1j - rec.vol_1j
             else:
                 rec.ecart_garch_lstm = 0.0
+
+    @api.depends('rmse_garch', 'rmse_lstm')
+    def _compute_meilleur_modele(self):
+        for rec in self:
+            if not rec.rmse_garch or not rec.rmse_lstm:
+                rec.meilleur_modele = False
+            else:
+                rec.meilleur_modele = (
+                    'lstm' if rec.rmse_lstm < rec.rmse_garch else 'garch'
+                )
 
     @api.depends('rang_percentile', 'regime')
     def _compute_jauge_html(self):
@@ -266,3 +310,66 @@ class CoursMasiVol(models.Model):
             'view_mode': 'graph,tree',
             'domain': [('masi_vol_id', '=', self.id)],
         }
+
+    # ------------------------------------------------------------------
+    # Actions S5 : LSTM et comparaison
+    # ------------------------------------------------------------------
+    def _verifier_modele_lstm(self):
+        if prevoir_vol_lendemain is None or preparer_rendements is None:
+            raise UserError(_('Module quant introuvable : vérifiez le montage '
+                              'Docker de ./src.'))
+        for chemin in (CHEMIN_MODELE, CHEMIN_META):
+            if not os.path.exists(chemin):
+                raise UserError(_('Fichier du modèle introuvable : %s. Vérifiez '
+                                  'le montage ./modeles et que le modèle est '
+                                  'commité.') % chemin)
+
+    def action_estimer_lstm(self):
+        """Bouton : volatilité du lendemain prévue par le LSTM (inférence seule)."""
+        self._verifier_modele_lstm()
+        for rec in self:
+            try:
+                df = preparer_rendements(rec.fichier_csv, 0)
+                debut = time.perf_counter()
+                vol = prevoir_vol_lendemain(df['ret'].values, CHEMIN_MODELE,
+                                            CHEMIN_META)
+                duree_ms = (time.perf_counter() - debut) * 1000.0
+            except UserError:
+                raise
+            except FileNotFoundError:
+                raise UserError(_('Fichier introuvable : %s') % rec.fichier_csv)
+            except ValueError as exc:
+                raise UserError(_('Historique insuffisant : %s') % exc)
+            except ImportError as exc:
+                raise UserError(_('TensorFlow est introuvable dans le conteneur '
+                                  'Odoo : %s') % exc)
+            except Exception as exc:
+                _logger.exception('Echec de la prevision LSTM')
+                raise UserError(_('Échec de la prévision LSTM : %s') % exc)
+            rec.write({'vol_lstm_1j': vol, 'temps_lstm_ms': duree_ms,
+                       'date_lstm': fields.Datetime.now()})
+        return True
+
+    def action_estimer_tout(self):
+        """Bouton unique pour la démonstration : GARCH puis LSTM."""
+        self.action_recuperer_donnees()
+        self.action_estimer_lstm()
+        return True
+
+    def action_charger_comparaison(self):
+        """Bouton : charge les métriques du jeu de test (calculées au notebook 05)."""
+        if lire_comparaison is None:
+            raise UserError(_('Module quant introuvable.'))
+        if not os.path.exists(CHEMIN_COMPARAISON):
+            raise UserError(_('Fichier introuvable : %s. Exécutez le notebook 05 '
+                              'et vérifiez le montage ./data.') % CHEMIN_COMPARAISON)
+        try:
+            res = lire_comparaison(CHEMIN_COMPARAISON)
+            garch, lstm = res['prev_garch'], res['prev_lstm']
+        except (ValueError, KeyError) as exc:
+            raise UserError(_('Fichier de comparaison invalide : %s') % exc)
+        self.write({
+            'rmse_garch': garch['RMSE'], 'rmse_lstm': lstm['RMSE'],
+            'mae_garch': garch['MAE'], 'mae_lstm': lstm['MAE'],
+            'qlike_garch': garch['QLIKE'], 'qlike_lstm': lstm['QLIKE']})
+        return True

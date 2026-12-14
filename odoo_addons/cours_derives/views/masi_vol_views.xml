@@ -14,6 +14,13 @@
                     <button name="action_voir_graphique" type="object"
                             string="Voir le graphique"
                             invisible="state == 'brouillon'"/>
+                    <button name="action_estimer_lstm" type="object"
+                            string="Prévoir avec le LSTM"/>
+                    <button name="action_estimer_tout" type="object"
+                            string="Estimer GARCH + LSTM"
+                            class="btn-primary"/>
+                    <button name="action_charger_comparaison" type="object"
+                            string="Charger la comparaison (test)"/>
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
@@ -66,6 +73,8 @@
                             <field name="jauge_html" nolabel="1" colspan="2" readonly="1"/>
                             <field name="vol_lstm_1j" invisible="not vol_lstm_1j"/>
                             <field name="ecart_garch_lstm" invisible="not vol_lstm_1j"/>
+                            <field name="date_lstm" invisible="not vol_lstm_1j"/>
+                            <field name="temps_lstm_ms" invisible="not vol_lstm_1j"/>
                         </group>
                     </group>
                     <notebook>
@@ -77,6 +86,23 @@
                                     <field name="volatilite"/>
                                 </tree>
                             </field>
+                        </page>
+                        <page string="Comparaison GARCH / LSTM (test)">
+                            <group>
+                                <group string="GARCH">
+                                    <field name="rmse_garch"/>
+                                    <field name="mae_garch"/>
+                                    <field name="qlike_garch"/>
+                                </group>
+                                <group string="LSTM">
+                                    <field name="rmse_lstm"/>
+                                    <field name="mae_lstm"/>
+                                    <field name="qlike_lstm"/>
+                                </group>
+                            </group>
+                            <group>
+                                <field name="meilleur_modele"/>
+                            </group>
                         </page>
                     </notebook>
                 </sheet>
