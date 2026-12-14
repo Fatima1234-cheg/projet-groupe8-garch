@@ -16,7 +16,7 @@
 | Part en regime faible / eleve | 4,6 % / 65,5 % | notebook 06, cellule 4 | Touria |
 | TensorFlow | 2.21.0 (requirements, Dockerfile, meta) | fichiers du depot | Fatima |
 | Keras (Docker) | 3.12.4 | passation_dev_odoo_s5.md | Fatima |
-| Tests reussis (pytest, Odoo) | a completer | sorties des commandes | Fatima |
+| Tests reussis (pytest, Odoo) | pytest : 46 passed, 3 warnings ; Odoo : a completer | sorties des commandes | Fatima |
 | Commits (total, toutes branches) | Touria 43, Siham 36, Chayma 24, Fatima 24 (a relancer apres les fusions) | git shortlog -sn --all | Chayma |
 
 MADEX : non traite. La cellule "MADEX" du notebook 06 lit masi_historique.csv.
