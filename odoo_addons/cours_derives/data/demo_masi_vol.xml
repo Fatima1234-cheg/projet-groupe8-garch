@@ -1,0 +1,10 @@
+<odoo>
+<!-- Enregistrement de demonstration : aucune valeur de resultat n’est pre-remplie.
+    L’utilisateur clique sur "Estimer GARCH + LSTM" pour lancer le calcul.-->
+    <record id="demo_masi_vol_1" model="cours.masi_vol">
+        <field name="indice">MASI</field>
+        <field name="fichier_csv">/mnt/data/raw/masi_historique.csv</field>
+        <field name="fenetre">1000</field>
+        <field name="distribution">t</field>
+    </record>
+</odoo>

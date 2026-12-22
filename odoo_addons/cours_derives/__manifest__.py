@@ -10,7 +10,7 @@
         "views/derives_views.xml",
         "views/masi_vol_views.xml",
     ],
-    "demo": ["data/demo.xml"],
+    "demo": ["data/demo.xml", "data/demo_masi_vol.xml"],
     "installable": True,
     "application": True,
     "license": "LGPL-3",
