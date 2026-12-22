@@ -6,3 +6,4 @@ venv/
 .DS_Store
 .vscode
 venv_tf/
+installation_vierge.log
