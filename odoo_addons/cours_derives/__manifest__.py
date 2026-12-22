@@ -1,6 +1,6 @@
 {
     "name": "Cours - Produits derives",
-    "version": "17.0.1.0.0",
+    "version": "17.0.1.2.0",
     "summary": "Forwards, options, portefeuille et volatilite MASI (GARCH)",
     "author": "Groupe 8",
     "category": "Finance",
