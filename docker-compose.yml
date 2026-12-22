@@ -23,6 +23,7 @@ services:
       - ./odoo_addons:/mnt/extra-addons
       - ./src:/opt/quant
       - ./data:/mnt/data
+      - ./modeles:/mnt/modeles
 
 volumes:
   pgdata:

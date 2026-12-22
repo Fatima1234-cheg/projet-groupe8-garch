@@ -6,3 +6,5 @@ statsmodels
 matplotlib
 pytest
 jupyter
+tensorflow-cpu==2.21.0
+keras==3.12.4

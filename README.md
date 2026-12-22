@@ -93,8 +93,11 @@ puis http://localhost:8069
 ## Tests
 
 ```bash
-pip install -r requirements.txt
-pytest -v
+python -m venv venv_tf
+.\venv_tf\Scripts\Activate.ps1
+python -m pip install --upgrade pip setuptools wheel
+python -m pip install -r requirements.txt
+python -m pytest -v
 ```
 
 ## Résultats attendus
