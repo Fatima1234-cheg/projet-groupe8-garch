@@ -1,0 +1,536 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage[margin=2.2cm,top=2.4cm,bottom=2.2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{booktabs,tabularx,array}
+\usepackage[most]{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{lmodern}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{main}{HTML}{1F3A5F}
+\definecolor{soft}{HTML}{EAF0F7}
+
+\setlist{itemsep=2pt,topsep=3pt,parsep=0pt,leftmargin=1.4em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\renewcommand{\arraystretch}{1.22}
+
+\titleformat{\section}{\Large\bfseries\color{main}}{\thesection}{0.7em}{}[\vspace{-4pt}\color{main}\rule{\linewidth}{0.7pt}]
+\titleformat{\subsection}{\large\bfseries\color{main}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small Projets Intégrateurs -- Finance des Marchés et ERP}
+\rhead{\small Groupe 8 -- Rapport final}
+\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtcolorbox{encadre}[1][]{colback=soft,colframe=main!60,boxrule=0.6pt,
+  arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,#1}
+
+\begin{document}
+
+% =====================================================================
+% PAGE DE GARDE
+% =====================================================================
+\begin{titlepage}
+\thispagestyle{empty}
+\centering
+\vspace*{0.8cm}
+
+{\large\bfseries Université Cadi Ayyad -- Marrakech}\\
+{\large École Nationale des Sciences Appliquées de Safi (ENSA Safi)}\\
+{\normalsize Cycle Ingénieur -- Informatique Décisionnelle et Intelligence Artificielle}\\[0.5cm]
+\rule{\linewidth}{1pt}\\[1.2cm]
+
+{\large Module : Finance des Marchés et ERP}\\[1.2cm]
+
+\begin{tcolorbox}[colback=main,colframe=main,coltext=white,arc=4pt,halign=center,
+  top=14pt,bottom=14pt,left=10pt,right=10pt]
+{\Huge\bfseries Rapport final}\\[8pt]
+{\Large Projet 8 : Prévision de la volatilité du MASI (GARCH(1,1) et LSTM) et intégration dans Odoo 17}
+\end{tcolorbox}
+
+\vspace{1.2cm}
+
+\begin{tabularx}{0.88\linewidth}{@{}>{\bfseries}p{4.6cm} X@{}}
+\toprule
+Équipe & Groupe 8 \\
+Membres & CHIGUER Touria \\
+        & BOUZARMIN Siham \\
+        & EL HOUMA Chayma \\
+        & CHEGDANI Fatima \\
+\midrule
+Encadrant & Pr. Abdelilah JRAIFI \\
+Module Odoo & \texttt{cours\_derives} (version \texttt{17.0.1.2.0}) \\
+Année universitaire & 2026--2027 \\
+État du document & Version S6 (avancement à 80\,\%) \\
+\bottomrule
+\end{tabularx}
+
+\vfill
+\rule{\linewidth}{0.6pt}\\[4pt]
+{\small Dépôt Git : \texttt{projet-groupe8-garch} -- Branche \texttt{docs/rapport-s6}}
+\end{titlepage}
+
+% =====================================================================
+% RÉSUMÉ
+% =====================================================================
+\pagenumbering{roman}
+\section*{Résumé}
+\addcontentsline{toc}{section}{Résumé}
+
+Ce rapport présente les travaux du Groupe 8 sur la prévision de la volatilité de l'indice MASI de la Bourse de Casablanca, combinant modélisation économétrique \textbf{GARCH(1,1)}, réseau de neurones \textbf{LSTM} et intégration dans le module \textbf{Odoo 17} \texttt{cours\_derives}. À partir d'une série historique de 2\,480 cours journaliers du MASI (du 11/11/2016 au 11/11/2026, soit 2\,479 rendements logarithmiques), l'étude met en évidence un fort clustering de volatilité (test d'Engle $\text{LM} = 620{,}12$) et des queues épaisses ($\text{kurtosis} = 23{,}37$ sur le jeu d'entraînement, justifiant des innovations Student-$t$).
+
+Sur les 1\,983 observations d'entraînement, le modèle GARCH(1,1)-$t$ estimé est stationnaire avec une persistance $\alpha+\beta = 0{,}9117$ et une volatilité de long terme de $0{,}7441\,\%$/jour. Sur les 496 jours de test, le LSTM améliore la précision ponctuelle face au proxy glissant sur 5 jours ($\text{RMSE} = 0{,}2527$, $\text{MAE} = 0{,}1614$ pour l'entraînement de référence, et moyenne sur 5 graines $\text{RMSE} = 0{,}2485$, $\text{MAE} = 0{,}1636$) par rapport à GARCH ($\text{RMSE} = 0{,}3173$, $\text{MAE} = 0{,}2323$) et à la persistance ($\text{RMSE} = 0{,}2873$). En revanche, GARCH obtient le meilleur score QLIKE ($0{,}2568$ contre $0{,}3160$ pour le LSTM de référence et $0{,}2559$ en moyenne sur 5 graines) et réagit plus vite aux 63 chocs détectés (délai moyen de $1{,}365$ jour contre $1{,}984$ jour pour le LSTM). L'ensemble des modèles est intégré dans Odoo 17 via le modèle \texttt{cours.masi\_vol}, validé par 58 tests \texttt{pytest} et 9 tests Odoo réussis. Le périmètre porte exclusivement sur le MASI, le MADEX n'étant pas couvert faute d'historique CSV disponible.
+
+\newpage
+
+% =====================================================================
+% SOMMAIRE ET LISTES
+% =====================================================================
+\tableofcontents
+\newpage
+\listoffigures
+\listoftables
+\newpage
+
+\pagenumbering{arabic}
+
+% =====================================================================
+% 1. INTRODUCTION ET OBJECTIFS
+% =====================================================================
+\section{Introduction et objectifs}
+\textit{Responsable : Chayma EL HOUMA}
+
+\subsection{Contexte du projet}
+Dans le cadre du module \textit{Finance des Marchés et ERP}, le Projet 8 vise à doter un progiciel de gestion intégré (\textbf{Odoo 17}) d'outils quantitatifs et d'intelligence artificielle pour la prévision de la volatilité financière sur le marché marocain. Le travail s'appuie sur le socle du TP\,0 (\texttt{cours\_derives}), qui gérait déjà la valorisation de contrats \textit{forwards} (\texttt{cours.forward}) et d'\textit{options} (\texttt{cours.option}) à partir d'une volatilité historique constante.
+
+\subsection{Objectifs}
+L'objectif principal est de généraliser cette approche statique en une \textbf{volatilité conditionnelle} dynamique, selon cinq axes :
+\begin{enumerate}
+  \item Étudier les fondements théoriques du modèle \textbf{GARCH(1,1)} et ses hypothèses d'estimation ;
+  \item Collecter, nettoyer et analyser statistiquement les données historiques de la Bourse de Casablanca ;
+  \item Implémenter en Python un service réutilisable d'estimation et de prévision de la volatilité à \textbf{1, 5 et 10 jours}, validé par des tests unitaires automatisés ;
+  \item Intégrer ces prévisions dans \textbf{Odoo 17} (modèle \texttt{cours.masi\_vol}, graphique historique/prévision et jauge de régime de volatilité) ;
+  \item Développer un modèle neuronal \textbf{LSTM}, l'intégrer également dans Odoo et comparer objectivement GARCH(1,1), LSTM et une référence naïve (persistance) sur des métriques globales et autour des chocs de marché.
+\end{enumerate}
+
+\subsection{Décision relative au périmètre MASI / MADEX}
+Conformément aux vérifications consignées dans \texttt{docs/passation\_quant\_s6.md} et \texttt{docs/resultats\_reels.md}, \textbf{le MADEX est hors périmètre} dans cette version du projet. Seul le fichier historique du MASI (\texttt{data/raw/masi\_historique.csv}, source Investing.com) est disponible dans le dépôt. Dans le code d'analyse (\texttt{notebooks/06\_complements.ipynb}), la cellule dédiée lit ce fichier MASI, et dans Odoo (\texttt{cours.masi\_vol}), le champ de sélection \texttt{indice} conserve les options \texttt{MASI} et \texttt{MADEX} à des fins de structure tout en pointant par défaut vers le fichier CSV du MASI. Aucune donnée MADEX n'est simulée ni extrapolée dans le présent rapport.
+
+% =====================================================================
+% 2. THÉORIE : GARCH(1,1) ET HYPOTHÈSES
+% =====================================================================
+\section{Théorie : modèle GARCH(1,1) et hypothèses}
+\textit{Responsable : Siham BOUZARMIN (base issue de \texttt{docs/formules\_garch.md} et \texttt{docs/fiche\_lecture.tex} ; rédaction finale à compléter/valider en S7)}
+
+\subsection{Rendements logarithmiques et moyenne conditionnelle}
+À partir des cours de clôture $S_t$, les rendements logarithmiques sont exprimés en pourcentage afin de faciliter la convergence de l'optimiseur numérique :
+\begin{equation}
+r_t = 100 \times \ln\!\left(\frac{S_t}{S_{t-1}}\right) = \mu + \varepsilon_t, \qquad \varepsilon_t = \sigma_t z_t, \qquad z_t \sim \text{i.i.d.}(0, 1)
+\end{equation}
+où $\mu$ désigne la moyenne constante des rendements et $\sigma_t^2$ la variance conditionnelle à l'information disponible en $t-1$.
+
+\subsection{Équation GARCH(1,1), stationnarité et variance de long terme}
+Le modèle GARCH(1,1) exprime la variance conditionnelle courante en fonction du carré du choc passé et de la variance passée :
+\begin{equation}
+\sigma_t^2 = \omega + \alpha\,\varepsilon_{t-1}^2 + \beta\,\sigma_{t-1}^2, \qquad \omega > 0, \quad \alpha \ge 0, \quad \beta \ge 0
+\end{equation}
+Le coefficient $\alpha$ mesure la réactivité aux chocs récents, tandis que $\beta$ traduit la mémoire de la volatilité passée. La quantité $\alpha + \beta$ représente la \textbf{persistance}. Sous la contrainte de stationnarité au second ordre $\alpha + \beta < 1$, la variance conditionnelle converge vers une variance de long terme finie :
+\begin{equation}
+V_L = \frac{\omega}{1 - \alpha - \beta}
+\end{equation}
+
+\subsection{Prévision multi-horizons et annualisation}
+La prévision de variance à l'horizon $h \ge 1$ jours vérifie la récurrence :
+\begin{equation}
+\mathbb{E}[\sigma_{t+h}^2] = V_L + (\alpha + \beta)^{h-1}\left(\sigma_{t+1}^2 - V_L\right)
+\end{equation}
+La volatilité cumulée sur $h$ jours (utilisée pour les horizons 1, 5 et 10 jours) et la volatilité annualisée (sur 252 séances boursières par an) sont définies par :
+\begin{equation}
+\sigma(h) = \sqrt{\sum_{k=1}^{h} \mathbb{E}[\sigma_{t+k}^2]}, \qquad \sigma_{\text{ann}} = \sigma_{\text{jour}} \times \sqrt{252}
+\end{equation}
+
+\subsection{Estimation et hypothèses}
+Les paramètres $\theta = (\mu, \omega, \alpha, \beta)$ sont estimés par maximum de vraisemblance. Lorsque les rendements présentent des queues épaisses (kurtosis élevé, rejet du test de normalité de Jarque-Bera), la loi de Student-$t$ standardisée à $\nu > 2$ degrés de liberté est préférée à la loi Normale. Les principales hypothèses retenues sont une moyenne quasi constante, la stationnarité des paramètres sur la fenêtre d'estimation et l'utilisation d'un proxy ($r_t^2$ ou volatilité glissante sur 5 jours) puisque la volatilité réalisée instantanée n'est pas directement observable.
+
+\textit{[À COMPLÉTER par Siham : développements rédactionnels complémentaires et mise en contexte financier pour la version finale.]}
+
+% =====================================================================
+% 3. DONNÉES : MASI, NETTOYAGE ET TESTS
+% =====================================================================
+\section{Données : MASI, nettoyage et tests statistiques}
+\textit{Responsable : Touria CHIGUER (valeurs issues des notebooks \texttt{01\_donnees\_masi.ipynb} et \texttt{06\_complements.ipynb} ; relecture finale en S7)}
+
+\subsection{Collecte, nettoyage et découpage chronologique}
+Le jeu de données brut (\texttt{data/raw/masi\_historique.csv}, extrait d'Investing.com) rassemble \textbf{2\,480 cours journaliers} de l'indice MASI couvrant dix années de cotation, du \textbf{11/11/2016 au 11/11/2026}. La fonction \texttt{nettoyer\_masi} (\texttt{src/data\_utils.py}) supprime la colonne \texttt{Vol.} (2\,480 valeurs manquantes), convertit \texttt{Change \%} en flottant, élimine les éventuels doublons de dates et trie la série chronologiquement. Le calcul des rendements logarithmiques produit \textbf{2\,479 observations} du \textbf{14/11/2016 au 11/11/2026}.
+
+Le découpage chronologique \texttt{80\,\% / 20\,\%} (\texttt{decouper\_train\_test}) sépare la série sans mélange temporel :
+\begin{itemize}
+  \item \textbf{Jeu d'entraînement (\texttt{train.csv})} : 1\,983 observations, du 14/11/2016 au 01/11/2024 ;
+  \item \textbf{Jeu de test (\texttt{test.csv})} : 496 observations, du 04/11/2024 au 11/11/2026.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\linewidth]{../../figures/a3_graphiques.png}
+  \caption{Évolution du cours MASI, des rendements logarithmiques (\%) et des rendements au carré ($r_t^2$).}
+  \label{fig:masi_series}
+\end{figure}
+
+\subsection{Statistiques descriptives et mise en évidence de l'effet ARCH}
+Sur les 2\,479 rendements (\texttt{notebooks/01\_donnees\_masi.ipynb}), les indicateurs obtenus sont :
+\begin{itemize}
+  \item Moyenne : $0{,}0202\,\%$ ; écart-type : $0{,}8245\,\%$ ;
+  \item Asymétrie (\textit{skewness}) : $-0{,}9915$ ; kurtosis (excès) : $15{,}4664$ (et $23{,}37$ sur le sous-ensemble \texttt{train} dans \texttt{06\_complements.ipynb}) ;
+  \item \textbf{Test de Jarque-Bera} : statistique $= 25\,006{,}75$ ($p\text{-valeur} \approx 0$), rejetant fortement l'hypothèse de normalité ;
+  \item \textbf{Test d'Engle (ARCH-LM à 5 retards)} : $\text{LM} = 620{,}12$ ($p\text{-valeur} = 9{,}089 \times 10^{-132}$), confirmant une forte hétéroscédasticité conditionnelle et un effet de clustering visible sur la fonction d'autocorrélation de $r_t^2$ (Figure~\ref{fig:acf_r2}).
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.46\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{../../figures/acf_r2.png}
+    \caption{Autocorrélation de $r_t^2$ sur 30 retards.}
+    \label{fig:acf_r2}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.52\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{../../figures/e5_distribution.png}
+    \caption{Distribution des rendements (\texttt{train}) et QQ-plot normal.}
+    \label{fig:dist_train}
+  \end{minipage}
+\end{figure}
+
+% =====================================================================
+% 4. IMPLÉMENTATION PYTHON ET TESTS
+% =====================================================================
+\section{Implémentation Python et tests}
+\textit{Responsable : Fatima CHEGDANI (texte de \texttt{docs/rapport/sections\_fatima.md} complété par les sorties réelles)}
+
+\subsection{Architecture modulaire et estimation GARCH(1,1)}
+L'implémentation Python est séparée en fonctions spécialisées dans \texttt{src/} (\texttt{data\_utils.py}, \texttt{garch\_utils.py}, \texttt{garch\_model.py}, \texttt{garch\_prevision.py}, \texttt{garch\_service.py}, \texttt{metriques.py}, \texttt{chocs.py}, \texttt{comparaison\_io.py}, \texttt{lstm\_data.py}, \texttt{lstm\_model.py}, \texttt{lstm\_inference.py}).
+
+Le notebook \texttt{02\_modele\_python.ipynb} estime le modèle GARCH(1,1) sur les 1\,983 observations d'entraînement. Avec une distribution de Student-$t$, il obtient :
+\begin{itemize}
+  \item $\mu = 0{,}0315$, $\omega = 0{,}0489$, $\alpha = 0{,}1836$, $\beta = 0{,}7282$ et $\nu = 3{,}6931$ ;
+  \item Persistance $\alpha+\beta = 0{,}9117$ (hypothèse de stationnarité vérifiée : \texttt{True}) ;
+  \item Variance de long terme $V_L = 0{,}5537$, soit une volatilité de long terme d'environ $0{,}7441\,\%$/jour ;
+  \item Critères d'information : Log-Vraisemblance $= -1\,682{,}91$, $\text{AIC} = 3\,375{,}83$, $\text{BIC} = 3\,403{,}79$ (à titre exploratoire, un GJR-GARCH obtient $\text{AIC} = 3\,374{,}32$ avec un paramètre d'effet de levier $\gamma = 0{,}0856$).
+\end{itemize}
+Les diagnostics de Ljung-Box à 10 retards donnent une statistique de $56{,}93$ ($p = 1{,}37 \times 10^{-8}$) sur les résidus standardisés $z$, mais $1{,}15$ ($p = 0{,}9997$) sur $z^2$, confirmant que la dynamique de la variance est correctement capturée. En fin d'échantillon d'entraînement, les prévisions valent $0{,}5764\,\%$ (1 jour), $1{,}3566\,\%$ (5 jours), $2{,}0060\,\%$ (10 jours) et $9{,}1508\,\%$ annualisée.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\linewidth]{../../figures/b1_residus_volatilite.png}
+  \caption{QQ-plot des résidus standardisés et volatilité conditionnelle estimée (\texttt{train}).}
+  \label{fig:b1_residus}
+\end{figure}
+
+\subsection{Service GARCH pour Odoo}
+Le notebook \texttt{03\_service\_garch.ipynb} vérifie que le même calcul est exposé au service utilisé par Odoo (\texttt{src/garch\_service.py}). Sur la fenêtre service de 1\,000 observations récentes, il reporte $\omega = 0{,}1155$, $\alpha = 0{,}4379$, $\beta = 0{,}5244$ et $\nu = 3{,}8317$. Les prévisions de volatilité sont de \textbf{1,3522\,\%} (1 jour), \textbf{3,0969\,\%} (5 jours) et \textbf{4,4925\,\%} (10 jours), avec des seuils de régime $P_{25} = 0{,}6113\,\%$ et $P_{75} = 0{,}9876\,\%$ et un rang percentile de $89{,}4\,\%$.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\linewidth]{../../figures/c0_service_garch.png}
+  \caption{Volatilité conditionnelle et prévision à 10 jours produites par le service GARCH.}
+  \label{fig:c0_service}
+\end{figure}
+
+\subsection{Tests unitaires, tests d'intégration et contrôle du dépôt}
+Les tests Python (\texttt{tests/}) contrôlent les fonctions de préparation des données, les contraintes GARCH, les métriques, le service, l'inférence LSTM et la cohérence du dépôt. Les tests d'inférence indépendants de TensorFlow (\texttt{tests/test\_inference\_sans\_tf.py}) vérifient les formes, les erreurs d'entrée, la post-transformation exponentielle et la positivité des prévisions (5/5). Le test d'équivalence (\texttt{tests/test\_lstm\_equivalence.py}) compare l'inférence Odoo aux prévisions du notebook 04 avec une tolérance relative de $10^{-3}$. Les tests de cohérence (\texttt{tests/test\_depot.py}) vérifient le manifeste, les fichiers cités, les droits d'accès, l'absence de \texttt{\_\_pycache\_\_} suivi par Git, la présence du modèle LSTM et le contenu du \texttt{README.md} (6/6).
+
+L'exécution complète de \texttt{pytest -v} sur la branche \texttt{docs/rapport-s6} donne \textbf{58 tests réussis sur 58} (6 warnings de dépréciation NumPy/Keras). Côté Odoo, l'exécution de la suite \texttt{TestMasiVol} (\texttt{odoo\_addons/cours\_derives/tests/test\_masi\_vol.py}) sur la base \texttt{projet\_masi} donne \textbf{0 failed, 0 error(s) of 9 tests} (Figure~\ref{fig:e9_odoo}). La vérification complète sur base vierge (\texttt{verif\_vierge}) est automatisée par \texttt{scripts/verifier\_installation.sh} ; le journal \texttt{installation\_vierge.log} et les captures \texttt{f5}/\texttt{f6} restent à joindre \textit{[À COMPLÉTER]}.
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{../../figures/e8_pytest.png}
+    \caption{Extrait de l'exécution de la suite \texttt{pytest -v}.}
+    \label{fig:e8_pytest}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{../../figures/e9_tests_odoo.png}
+    \caption{Validation de la suite Odoo \texttt{TestMasiVol} (9 tests).}
+    \label{fig:e9_odoo}
+  \end{minipage}
+\end{figure}
+
+% =====================================================================
+% 5. INTÉGRATION ODOO
+% =====================================================================
+\section{Intégration dans Odoo 17}
+\textit{Responsable : Siham BOUZARMIN (valeurs issues du code \texttt{cours\_derives}, de \texttt{docs/passation\_dev\_odoo\_s5.md} et des captures \texttt{e1}, \texttt{e2}, \texttt{f1}--\texttt{f3} ; rédaction finale à compléter/valider en S7)}
+
+\subsection{Architecture Docker et modèle de données}
+Le module \texttt{cours\_derives} (version \texttt{17.0.1.2.0}) s'exécute dans un conteneur \texttt{odoo:17.0} couplé à \texttt{postgres:15}. Les bibliothèques scientifiques (\texttt{arch}, \texttt{pandas}, \texttt{numpy}, \texttt{scikit-learn}, \texttt{tensorflow-cpu==2.21.0}, \texttt{keras==3.12.4}) sont installées dans l'image Docker, et les dossiers \texttt{./src}, \texttt{./data} et \texttt{./modeles} sont montés en lecture/partage dans le conteneur (\texttt{/mnt/extra-addons}, \texttt{/mnt/data}, \texttt{/mnt/modeles}).
+
+Le modèle principal \texttt{cours.masi\_vol} est associé au modèle fils \texttt{cours.masi\_vol.ligne} (\texttt{One2many}) qui stocke l'historique et la trajectoire prévue (Figure~\ref{fig:f3_bdd}). Les champs dérivés (\texttt{persistance}, \texttt{stationnaire}, \texttt{variance\_long\_terme}, \texttt{vol\_long\_terme}, \texttt{vol\_annualisee}, \texttt{regime}, \texttt{ecart\_garch\_lstm}, \texttt{meilleur\_modele}) sont recalculés automatiquement via \texttt{@api.depends(..., store=True)} sans ré-estimer les modèles à l'ouverture des formulaires. Une contrainte \texttt{@api.constrains('fenetre')} impose une fenêtre nulle (historique complet) ou d'au moins 250 séances.
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.52\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{../../figures/f3_schema_bdd.png}
+    \caption{Schéma de la base de données du module \texttt{cours\_derives}.}
+    \label{fig:f3_bdd}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.46\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{../../figures/f1_module_installe.png}
+    \caption{Module \texttt{cours\_derives} installé dans Odoo 17.}
+    \label{fig:f1_module}
+  \end{minipage}
+\end{figure}
+
+\subsection{Vues, boutons d'action et résultats observés}
+Sous le menu \textbf{Derives $\rightarrow$ Volatilité MASI (GARCH)}, l'utilisateur dispose des vues liste (avec coloration par régime), recherche (filtres MASI et régime élevé), graphique et formulaire. L'en-tête du formulaire propose cinq boutons :
+\begin{itemize}
+  \item \textbf{Récupérer les données et estimer} (\texttt{action\_recuperer\_donnees}) ;
+  \item \textbf{Voir le graphique} (\texttt{action\_voir\_graphique}) ;
+  \item \textbf{Prévoir avec le LSTM} (\texttt{action\_estimer\_lstm}) ;
+  \item \textbf{Estimer GARCH + LSTM} (\texttt{action\_estimer\_tout}, bouton de démonstration) ;
+  \item \textbf{Charger la comparaison (test)} (\texttt{action\_charger\_comparaison}).
+\end{itemize}
+La jauge de volatilité est rendue par un champ HTML non assaini (\texttt{jauge\_html}, \texttt{sanitize=False}) positionnant le curseur au \texttt{rang\_percentile} sur trois zones (vert $< 25\,\%$, orange $25\text{--}75\,\%$, rouge $> 75\,\%$).
+
+\begin{table}[H]
+  \centering
+  \caption{Valeurs observées dans Odoo 17 après exécution des boutons (captures \texttt{e1}, \texttt{e2}, \texttt{f2})}
+  \label{tab:odoo_mesures}
+  \begin{tabular}{@{}l r l@{}}
+    \toprule
+    \textbf{Indicateur Odoo} & \textbf{Valeur observée} & \textbf{Source} \\
+    \midrule
+    \texttt{vol\_1j} (GARCH) & $1{,}3522\,\%$ & \texttt{e1\_bouton\_lstm.png}, \texttt{f2\_demo\_estimee.png} \\
+    \texttt{vol\_5j} / \texttt{vol\_10j} & $3{,}0969\,\%$ / $4{,}4925\,\%$ & \texttt{e1\_bouton\_lstm.png}, \texttt{f2\_demo\_estimee.png} \\
+    \texttt{vol\_annualisee} & $21{,}47\,\%$ & \texttt{e1\_bouton\_lstm.png}, \texttt{f2\_demo\_estimee.png} \\
+    \texttt{rang\_percentile} / \texttt{regime} & $89{,}4\,\%$ (Élevée) & \texttt{e1\_bouton\_lstm.png}, \texttt{f2\_demo\_estimee.png} \\
+    \texttt{vol\_lstm\_1j} & $1{,}1893\,\%$ & \texttt{e1\_bouton\_lstm.png}, \texttt{f2\_demo\_estimee.png} \\
+    \texttt{ecart\_garch\_lstm} & $-0{,}1629\,\%$ & \texttt{e1\_bouton\_lstm.png}, \texttt{f2\_demo\_estimee.png} \\
+    Temps 1\textsuperscript{er} appel LSTM & $33\,231{,}1\text{ ms}$ (\texttt{e1}) / $25\,975{,}5\text{ ms}$ (\texttt{f2}) & \texttt{passation\_dev\_odoo\_s5.md}, \texttt{f2} \\
+    Temps 2\textsuperscript{e} appel LSTM (cache) & [À COMPLÉTER] & à relever dans Odoo \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{../../figures/e1_bouton_lstm.png}
+    \caption{Formulaire Odoo : jauge de régime et prévision LSTM.}
+    \label{fig:e1_odoo}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.49\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{../../figures/e2_comparaison_odoo.png}
+    \caption{Onglet de comparaison GARCH / LSTM dans Odoo.}
+    \label{fig:e2_odoo}
+  \end{minipage}
+\end{figure}
+
+% =====================================================================
+% 6. IA : LSTM ET PROTOCOLE
+% =====================================================================
+\section{Approche IA : modèle LSTM et protocole expérimental}
+\textit{Responsable : Fatima CHEGDANI (texte issu de \texttt{docs/rapport/sections\_fatima.md} et des notebooks \texttt{04} et \texttt{07})}
+
+\subsection{Architecture et préparation des fenêtres}
+Le réseau LSTM (\texttt{src/lstm\_model.py}) suit une architecture séquentielle : \texttt{Input(30, 2) -> LSTM(32) -> Dropout(0.1) -> Dense(16, relu) -> Dense(1)}, compilée avec l'optimiseur Adam ($\text{lr} = 10^{-3}$) et la perte MSE. Il reçoit en entrée des fenêtres chronologiques de 30 jours contenant deux variables explicatives : le rendement normalisé et sa valeur absolue.
+
+Il prédit la cible logarithmique $\ln(\text{proxy} + \varepsilon)$ avec $\varepsilon = 10^{-4}$, où le proxy est l'écart-type glissant des rendements sur 5 jours. Après préparation (\texttt{src/lstm\_data.py}), l'ensemble comporte \textbf{2\,449 fenêtres} découpées chronologiquement : \textbf{1\,661 observations d'entraînement}, \textbf{292 de validation} ($\text{part\_val} = 0{,}15$) et \textbf{496 de test}. La normalisation ($\text{echelle} = 0{,}7405$) est calculée uniquement sur les rendements d'entraînement, évitant toute fuite du jeu de test. La validation reste chronologique et indépendante pour piloter l'arrêt anticipé (\texttt{EarlyStopping}, patience 10).
+
+\subsection{Entraînement de référence (graine 42)}
+L'entraînement unique du notebook \texttt{04\_lstm\_entrainement.ipynb} (graine 42) s'arrête à 60 époques avec une meilleure perte de validation $\text{val\_loss} = 0{,}1195$ (Figure~\ref{fig:d3_courbe}). Le modèle sauvegardé dans \texttt{modeles/lstm\_masi.keras} (91\,474 octets) obtient sur le jeu de test un $\text{RMSE} = 0{,}2527$, un $\text{MAE} = 0{,}1614$ et un $\text{QLIKE} = 0{,}3160$, contre $0{,}2873$, $0{,}1818$ et $0{,}3652$ pour la persistance. Les écart-types observés des prévisions LSTM et du proxy valent respectivement $0{,}5416$ et $0{,}6118$, confirmant que le réseau ne produit pas une prévision constante.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\linewidth]{../../figures/d3_courbe_apprentissage.png}
+  \caption{Courbe d'apprentissage (perte d'entraînement et de validation) du LSTM.}
+  \label{fig:d3_courbe}
+\end{figure}
+
+\subsection{Étude de robustesse sur cinq graines}
+Pour mesurer la sensibilité à l'initialisation aléatoire, le notebook \texttt{07\_robustesse\_lstm.ipynb} réentraîne le modèle avec cinq graines : 0, 1, 2, 3 et 4 (données enregistrées dans \texttt{data/processed/robustesse\_lstm.csv}). Les moyennes obtenues sont $\text{RMSE} = 0{,}248521$ ($\sigma = 0{,}006505$), $\text{MAE} = 0{,}163603$ ($\sigma = 0{,}005919$) et $\text{QLIKE} = 0{,}255924$ ($\sigma = 0{,}016658$).
+
+\begin{table}[H]
+  \centering
+  \caption{Comparaison de la robustesse du LSTM sur 5 graines (0 à 4) face à GARCH et à la persistance}
+  \label{tab:robustesse_lstm}
+  \begin{tabular}{@{}l c c c@{}}
+    \toprule
+    \textbf{Comparaison (nb. de graines où le LSTM gagne)} & \textbf{RMSE} & \textbf{MAE} & \textbf{QLIKE} \\
+    \midrule
+    LSTM contre GARCH & 5/5 & 5/5 & 3/5 \\
+    LSTM contre persistance & 5/5 & 5/5 & 5/5 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Les avantages du LSTM sur GARCH en RMSE et MAE sont donc observés pour toutes les graines. Le critère QLIKE reste plus sensible : GARCH demeure meilleur pour deux graines sur cinq dans cette comparaison. Les écarts-types entre graines restent faibles devant les écarts avec la persistance, sans toutefois permettre de conclure à un déterminisme parfait entre environnements (threads et version de TensorFlow).
+
+% =====================================================================
+% 7. RÉSULTATS ET RÉACTIVITÉ AUX CHOCS
+% =====================================================================
+\section{Résultats comparatifs et réactivité aux chocs}
+\textit{Responsables : Touria CHIGUER et Fatima CHEGDANI (valeurs issues de \texttt{comparaison\_modeles.csv}, \texttt{notebooks/05} et \texttt{06})}
+
+\subsection{Performance globale sur les 496 jours de test}
+Le Tableau~\ref{tab:comparaison_globale} synthétise les performances des trois approches sur la période de test (04/11/2024 au 11/11/2026) face au proxy glissant sur 5 jours ainsi qu'au proxy $r_t^2$ (\texttt{QLIKE\_r2}).
+
+\begin{table}[H]
+  \centering
+  \caption{Comparaison quantitative des prévisions à 1 jour sur le jeu de test (496 observations)}
+  \label{tab:comparaison_globale}
+  \begin{tabular}{@{}l c c c c c@{}}
+    \toprule
+    \textbf{Modèle} & \textbf{RMSE} & \textbf{MAE} & \textbf{QLIKE} & \textbf{QLIKE\_r2} & \textbf{Écart-type prév.} \\
+    \midrule
+    GARCH(1,1)-$t$ (\texttt{prev\_garch}) & $0{,}3173$ & $0{,}2323$ & \textbf{0,2568} & \textbf{1,7353} & $0{,}4037$ \\
+    LSTM référence (\texttt{prev\_lstm}) & \textbf{0,2527} & \textbf{0,1614} & $0{,}3160$ & $2{,}9312$ & $0{,}5421$ \\
+    Persistance (\texttt{prev\_naive}) & $0{,}2873$ & $0{,}1818$ & $0{,}3652$ & $2{,}9484$ & $0{,}6118$ \\
+    \midrule
+    Proxy (écart-type 5 j) & -- & -- & -- & -- & $0{,}6125$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Les métriques ne désignent pas un vainqueur unique : le LSTM domine en erreur quadratique et absolue (\texttt{RMSE} et \texttt{MAE}, avec une erreur absolue médiane de $0{,}102$ contre $0{,}181$ pour GARCH selon \texttt{06\_complements.ipynb}), tandis que GARCH(1,1) domine sur les deux métriques asymétriques de variance (\texttt{QLIKE} $= 0{,}2568$ et \texttt{QLIKE\_r2} $= 1{,}7353$).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\linewidth]{../../figures/d4_comparaison_modeles.png}
+  \caption{Comparaison des séries de volatilité sur le jeu de test : proxy 5 j, GARCH et LSTM.}
+  \label{fig:d4_comp}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.44\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{../../figures/e6_erreurs_modeles.png}
+    \caption{Distribution des erreurs absolues.}
+    \label{fig:e6_err}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.54\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{../../figures/e7_regimes.png}
+    \caption{Prévision GARCH et zones de régime ($P_{25}$, $P_{75}$).}
+    \label{fig:e7_regimes}
+  \end{minipage}
+\end{figure}
+
+L'analyse des régimes (\texttt{notebooks/06\_complements.ipynb}, Figure~\ref{fig:e7_regimes}) montre que, par rapport aux seuils $P_{25}$ et $P_{75}$ appris sur la période d'entraînement, le jeu de test présente seulement \textbf{4,6\,\%} de jours en régime faible et \textbf{65,5\,\%} de jours en régime élevé, traduisant une volatilité significativement plus marquée sur 2024--2026.
+
+\subsection{Réactivité aux chocs de marché}
+Un choc est défini par $|r_t| > 2\,\sigma_{\text{train}}$, soit un seuil de \textbf{1,481\,\%} (\texttt{notebooks/05\_comparaison\_garch\_lstm.ipynb}). Sur le jeu de test, \textbf{63 chocs} sont détectés (seuil statistique minimal de 5 chocs largement dépassé). Les mesures issues de \texttt{src/chocs.py} sont :
+
+\begin{table}[H]
+  \centering
+  \caption{Réactivité moyenne aux 63 chocs détectés sur le jeu de test (seuil $1{,}481\,\%$)}
+  \label{tab:chocs}
+  \begin{tabular}{@{}l c c c@{}}
+    \toprule
+    \textbf{Modèle} & \textbf{Amplitude moyenne} & \textbf{Pic relatif moyen} & \textbf{Délai moyen (jours)} \\
+    \midrule
+    GARCH(1,1)-$t$ & $0{,}330$ & $0{,}492$ & \textbf{1,365} \\
+    LSTM & \textbf{0,579} & \textbf{1,146} & $1{,}984$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Le LSTM réagit avec une amplitude et un pic relatif nettement plus prononcés, alors que GARCH réagit plus rapidement dès le choc ($1{,}365$ jour en moyenne). La Figure~\ref{fig:f4_zoom} illustre ce comportement lors de l'épisode de plus forte volatilité du jeu de test (mars 2026).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\linewidth]{../../figures/f4_zoom_episode.png}
+  \caption{Zoom sur l'épisode de plus forte volatilité du jeu de test (printemps 2026).}
+  \label{fig:f4_zoom}
+\end{figure}
+
+% =====================================================================
+% 8. ORGANISATION ET PLANIFICATION
+% =====================================================================
+\section{Organisation, planification et suivi Git}
+\textit{Responsable : Chayma EL HOUMA}
+
+\subsection{Rotation des rôles en fin de semaine 4}
+Conformément à la règle de rotation du projet (\texttt{docs/rotation\_roles.md}), chaque membre a changé de rôle à la fin de la semaine 4 et a rédigé une fiche de passation afin qu'aucune personne ne conserve seule le code ou la rédaction :
+
+\begin{table}[H]
+  \centering
+  \caption{Répartition et rotation des rôles entre S1--S4 et S5--S7}
+  \label{tab:rotation}
+  \begin{tabular}{@{}l l l l@{}}
+    \toprule
+    \textbf{Membre} & \textbf{Rôle S1--S4} & \textbf{Rôle S5--S7} & \textbf{Relit la PR de} \\
+    \midrule
+    Touria CHIGUER & Cheffe de projet / Finance & Quant / Data & Siham \\
+    Siham BOUZARMIN & Quant / Data & Développeuse Odoo & Fatima \\
+    Fatima CHEGDANI & Développeuse Odoo & Ingénieure IA / Testeuse & Chayma \\
+    Chayma EL HOUMA & Ingénieure IA / Testeuse & Cheffe de projet / Finance & Touria \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Diagramme de Gantt (prévisionnel et réalisé)}
+Les Figures~\ref{fig:gantt_prev} et~\ref{fig:gantt_real} présentent la planification prévisionnelle initiale et l'avancement réalisé jusqu'à la S5 (la mise à jour incluant la S6 est effectuée à l'étape suivante).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\linewidth]{../../docs/gantt_previsionnel.png}
+  \caption{Diagramme de Gantt prévisionnel du Groupe 8.}
+  \label{fig:gantt_prev}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\linewidth]{../../docs/gantt_realise_s5.png}
+  \caption{Diagramme de Gantt réalisé (S1 à S5, avec ligne de rotation des rôles). \textit{[À mettre à jour avec le Gantt S6]}}
+  \label{fig:gantt_real}
+\end{figure}
+
+\subsection{Activité Git et contributions}
+Sur l'ensemble des branches du dépôt à ce stade de la S6 (\texttt{git shortlog -sn --all}), la répartition des commits s'établit à : Touria Chiguer (50), Siham (44 : 39 sous \texttt{siham} et 5 sous \texttt{Siham Bouzarmin}), Fatima Chegdani (33 : 30 sous \texttt{Fatima Chegdani}, 2 sous \texttt{Fatima} et 1 sous \texttt{Fatima CHEGDANI}) et Chayma EL HOUMA (29). La capture finale \texttt{f8\_git.png} et l'export \texttt{figures/git\_log\_s6.txt} seront ajoutés après fusion des PR de S6 \textit{[À COMPLÉTER]}.
+
+% =====================================================================
+% 9. LIMITES ET PERSPECTIVES
+% =====================================================================
+\section{Limites et perspectives}
+\textit{Responsable : Chayma EL HOUMA}
+
+\subsection{Limites méthodologiques et techniques identifiées}
+L'analyse des résultats et des choix techniques met en évidence cinq limites principales (consignées dans \texttt{docs/rapport/plan.md} et \texttt{notebooks/05\_comparaison\_garch\_lstm.ipynb}) :
+\begin{enumerate}
+  \item \textbf{Proxy partiellement connu des modèles} : l'écart-type glissant sur 5 jours utilisé comme proxy de volatilité réalisée inclut 4 rendements passés déjà connus au moment de la prévision, ce qui favorise mécaniquement les modèles réactifs comme le LSTM et la persistance ;
+  \item \textbf{Asymétrie d'entraînement entre GARCH et LSTM} : le LSTM est entraîné directement à prédire le proxy d'évaluation sur 5 jours, alors que GARCH estime la variance conditionnelle à 1 jour par maximum de vraisemblance ;
+  \item \textbf{Définitions distinctes des grandeurs comparées} : dans Odoo, \texttt{vol\_1j} (volatilité conditionnelle GARCH) et \texttt{vol\_lstm\_1j} (écart-type glissant sur 5 jours prévu par le LSTM) ne mesurent pas exactement la même quantité ; un écart non nul (comme $-0{,}1629\,\%$) est donc attendu ;
+  \item \textbf{Jours fériés marocains ignorés} : le service GARCH génère les dates futures de prévision via \texttt{pd.bdate\_range} (jours ouvrés standards), sans calendrier spécifique des jours fériés de la Bourse de Casablanca ;
+  \item \textbf{Indice unique (MADEX hors périmètre)} : faute de données historiques CSV pour le MADEX, seule la dynamique du MASI est effectivement modélisée.
+\end{enumerate}
+
+\subsection{Perspectives}
+Plusieurs pistes d'amélioration se dégagent pour la suite du projet :
+\begin{itemize}
+  \item Intégrer un historique réel du MADEX (ou d'indices sectoriels) dès qu'une source fiable est disponible ;
+  \item Exploiter des modèles asymétriques (GJR-GARCH, dont l'essai exploratoire dans le notebook 02 améliore légèrement l'AIC à $3\,374{,}32$ contre $3\,375{,}83$) et étendre le LSTM à des prévisions multi-horizons (5 et 10 jours) ;
+  \item Intégrer le calendrier officiel des jours fériés de la Bourse de Casablanca dans \texttt{garch\_service.py} ;
+  \item Coupler directement la volatilité prévue par GARCH/LSTM au modèle de valorisation d'options (\texttt{cours.option}) déjà présent dans \texttt{cours\_derives}.
+\end{itemize}
+
+\end{document}
